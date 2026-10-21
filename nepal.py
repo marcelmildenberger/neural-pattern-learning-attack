@@ -332,7 +332,7 @@ def run_nepal(
         best_result = results.get_best_result(metric=NEPAL_CONFIG["MetricToOptimize"], mode="max")
         if GLOBAL_CONFIG["SaveResults"]:
             print_and_save_result("best_result", best_result, hyperparameter_optimization_directory)
-        best_config = resolve_config(best_result.config)
+        best_config = copy.deepcopy(best_result.metrics["resolved_model_config"])
     else:
         best_config = resolve_config(copy.deepcopy(dict(fixed_model_config)))
 

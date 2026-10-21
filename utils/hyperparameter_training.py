@@ -3,7 +3,7 @@ import copy
 import torch
 from nepal.utils.pytorch_base_model import BaseModel
 from nepal.utils.early_stopping import EarlyStopping
-from nepal.utils.utils import calculate_performance_metrics, decode_labels_to_bi_grams, filter_high_scoring_bi_grams, load_experiment_datasets, map_probabilities_to_bi_grams, run_epoch
+from nepal.utils.utils import calculate_performance_metrics, decode_labels_to_bi_grams, filter_high_scoring_bi_grams, load_experiment_datasets, map_probabilities_to_bi_grams, resolve_config, run_epoch
 from torch.utils.data import DataLoader
 import torch.optim as optim
 import torch.nn as nn
@@ -25,6 +25,10 @@ def _dataloader_kwargs(num_workers: int, use_gpu: bool) -> dict:
 # This function is used by Ray Tune to train models with different hyperparameters.
 def hyperparameter_training(config, data_dir, output_dim, alice_enc_hash, identifier, patience, min_delta, workers, ENC_CONFIG, NEPAL_CONFIG, GLOBAL_CONFIG, bi_gram_dict, all_bi_grams):
     # Sample all hyperparameters up front
+    # Domains nested inside categorical choices may reach the trial unresolved.
+    # Resolve once and report the exact values used, so final training cannot
+    # resample the winning trial's learning rate or scheduler parameters.
+    config = resolve_config(config)
     batch_size = int(config["batch_size"])
     num_layers = config["num_layers"]
     hidden_layer = config["hidden_layer"]
@@ -190,6 +194,7 @@ def hyperparameter_training(config, data_dir, output_dim, alice_enc_hash, identi
             "total_val_loss": total_val_loss,
             "len_train": len(dataloader_train.dataset),
             "len_val": len(dataloader_val.dataset),
-            "epochs": epochs
+            "epochs": epochs,
+            "resolved_model_config": config,
     }
     tune.report(metrics)

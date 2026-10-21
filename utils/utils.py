@@ -218,8 +218,8 @@ def print_and_save_result(label, result, save_to):
     print(f"\n {label}")
     print("-" * 40)
 
-    config = resolve_config(result.config)
     metrics = result.metrics
+    config = metrics["resolved_model_config"]
 
     print(f"Config: {config}")
     print(f"Average Dice: {metrics.get('average_dice'):.4f}")
