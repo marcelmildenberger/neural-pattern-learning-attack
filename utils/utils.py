@@ -16,7 +16,7 @@ from tqdm import tqdm
 import pickle
 from torch.utils.data import random_split, Subset
 from nepal.pytorch_datasets.bloom_filter_dataset import BloomFilterDataset
-from nepal.pytorch_datasets.roundbased_encoding_scheme_dataset import RoundBasedEncodingSchemeDataset
+from nepal.pytorch_datasets.binary_encoding_dataset import BinaryEncodingDataset
 from nepal.pytorch_datasets.tab_min_hash_dataset import TabMinHashDataset
 from nepal.pytorch_datasets.two_step_hash_dataset import TwoStepHashDataset
 import seaborn as sns
@@ -464,8 +464,8 @@ def create_synthetic_data_splits(GLOBAL_CONFIG, ENC_CONFIG, data_dir, alice_enc_
         encoded_file = f"{base_path}_tmh_encoded.tsv"
     elif algo == "TwoStepHash":
         encoded_file = f"{base_path}_tsh_encoded.tsv"
-    elif algo == "RoundBasedEncoder":
-        encoded_file = f"{base_path}_rbes_encoded.tsv"
+    elif algo == "PluribuS":
+        encoded_file = f"{base_path}_pluribus_encoded.tsv"
     elif algo == "Saul":
         encoded_file = f"{base_path}_saul_encoded.tsv"
     else:
@@ -541,10 +541,10 @@ def load_experiment_datasets(
         DatasetClass = TabMinHashDataset
     elif algo == "TwoStepHash":
         DatasetClass = TwoStepHashDataset
-    elif algo == "RoundBasedEncoder":
-        DatasetClass = RoundBasedEncodingSchemeDataset
+    elif algo == "PluribuS":
+        DatasetClass = BinaryEncodingDataset
     elif algo == "Saul":
-        DatasetClass = RoundBasedEncodingSchemeDataset
+        DatasetClass = BinaryEncodingDataset
 
     if ENC_CONFIG["AliceAlgo"] == "TwoStepHash":
         # Calculate unique integers from the complete dataset to ensure consistent tensor dimensions
