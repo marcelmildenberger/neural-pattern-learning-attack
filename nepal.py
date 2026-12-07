@@ -25,7 +25,7 @@ from ray.tune.schedulers import ASHAScheduler
 from ray.tune.search.optuna import OptunaSearch
 import optuna
 from nepal.campaign_support import seed_nepal_runtime
-from utils.threshold_stopper import ThresholdStopper
+from nepal.utils.threshold_stopper import ThresholdStopper
 
 
 def _resolve_worker_count(configured_workers):
