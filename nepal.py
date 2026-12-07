@@ -25,6 +25,7 @@ from ray.tune.schedulers import ASHAScheduler
 from ray.tune.search.optuna import OptunaSearch
 import optuna
 from nepal.campaign_support import seed_nepal_runtime
+from utils.threshold_stopper import ThresholdStopper
 
 
 def _resolve_worker_count(configured_workers):
@@ -309,6 +310,17 @@ def run_nepal(
             trainable,
             resources={"cpu": cpu_per_trial, "gpu": gpu_per_trial}
         )
+        metric = NEPAL_CONFIG["MetricToOptimize"]
+        threshold = NEPAL_CONFIG.get("EarlyStopThreshold")
+
+        stopper = (
+            ThresholdStopper(
+                metric=metric,
+                threshold=threshold,
+            )
+            if threshold is not None
+            else None
+        )
         tuner = tune.Tuner(
             trainable_with_resources,
             tune_config=tune.TuneConfig(
@@ -319,6 +331,7 @@ def run_nepal(
             param_space=search_space,
             run_config=ray.tune.RunConfig(
                 name="nepal_hpo",
+                stop=stopper,
                 storage_path=str(Path(current_experiment_directory) / "ray"),
             ),
         )
