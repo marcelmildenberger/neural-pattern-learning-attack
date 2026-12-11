@@ -23,7 +23,8 @@ ___
 | NumSamples   | Amount of Hpyerparameter Optimization trials sampled from the search space.   | 125      |
 | Epochs   | Maximum number of Epochs for Training.   | 25      |
 | MetricToOptimize   | Metric to optimize for in the Hyperparameter Optimization (avgerage_dice, average_precision, average_recall).   | "average_dice"      |
-| MatchingTechnique   | Reconstruction Strategy (greedy only option, further extensions possible).   | "greedy"      |
+| MatchingTechnique   | Reconstruction Strategy: "greedy", or "dice_only" (also "skip", "none" or empty) to stop after the bigram predictions.   | "greedy"      |
+| EarlyStopThreshold   | Stop the hyperparameter optimization once a trial reaches this value of MetricToOptimize. None disables it.   | None      |
 
 ___
 
@@ -47,6 +48,11 @@ ___
 | SaveModel   | Save the final trained neural network model.   | False      |
 | SavePredictions   | Save the predicted q-grams for each record with performance metrics.   | False      |
 | GraphMatchingAttack   | Enable or Disable running the GMA to produce the known plaintext-encoding pairs. If disabled, a synthetic datasplit will be created   | False      |
+| RandomSeed   | Seed for Python, NumPy, PyTorch and the Optuna sampler. Can be overridden by the `random_seed` argument of `run_nepal`.   | 42      |
+| EncodedDataPath   | Encoded dataset to attack. If not set, it is derived from `Data` and `AliceAlgo` (e.g. `<Data>_pluribus_encoded.tsv`).   | None      |
+| DataDirectory   | Directory for NEPAL's data splits and caches.   | "./data"      |
+| OutputDir   | Directory for the results of this run. Can be overridden by the `output_dir` argument of `run_nepal`.   | `experiment_results/<tag>`      |
+| Workers   | Number of CPU cores to use; None or <= 0 uses all.   | all      |
 ___
 
 ## Encoding Configuration
@@ -54,7 +60,7 @@ ___
 
 | Parameter Name | Description                                                                                                        | Default                     |
 |----------------|--------------------------------------------------------------------------------------------------------------------|-----------------------------|
-| AliceAlgo      | Algorithm used for encoding Alice's data. One of "BloomFilter", "TabMinHash", "TwoStepHash" or None (No Encoding). | "TwoStepHash"               |
+| AliceAlgo      | Algorithm used for encoding Alice's data. One of "BloomFilter", "TabMinHash", "TwoStepHash", "PluribuS", "Saul" or None (No Encoding). | "TwoStepHash"               |
 | AliceSecret    | Secret (seed for hash function selection/salt) used when encoding Alice's data. Can be String or Integer.          | "SuperSecretSalt1337"       |
 | AliceN         | Size of N-grams used for encoding Alice's data.                                                                    | 2                           |
 | AliceMetric    | Similarity metric to be computed during similarity graph generation on Alice's data.                               | "dice"                      |
@@ -62,6 +68,8 @@ ___
 | EveSecret      | Secret (seed for hash function selection/salt) used when encoding Eve's data. Can be String or Integer.            | "ATotallyDifferentString42" |
 | EveN           | Size of N-grams used for encoding Eve's data.                                                                      | 2                           |
 | EveMetric      | Similarity metric to be computed during similarity graph generation on Eve's data.                                 | "dice"                      |
+
+NEPAL does not encode PluribuS and SAUL data itself: it reads the encodings from the TSV given by `EncodedDataPath`, with the plaintext attributes first and then the encoded bit string (`encoded_vector`) and the UID as the last two columns.
 
 **Additional Parameters for Bloom Filter Encoding**
 

@@ -17,6 +17,14 @@ The attack consists of two major stages:
 For a detailed description of the attacker model, theoretical background, and evaluation results, see the paper <placeholder>.
 
 
+## Branch `pluribus`
+
+This branch adds the PluribuS and SAUL encodings (`"PluribuS"`, `"Saul"`) as used in the PluribuS paper.
+Here, NEPAL is imported as the package `nepal`, next to the package `graphMatching` (with the PluribuS and SAUL encoders), instead of including graphMatching as a submodule.
+Run it from the directory that contains both, as the PluribuS artifact does.
+The new parameters are described in [docs/parameters.md](docs/parameters.md).
+
+
 ## Getting Started with Docker
 
 The simplest way to reproduce the NEPAL pipeline is to run the implementation repository inside Docker.  

@@ -15,11 +15,12 @@ import torch
 from tqdm import tqdm
 import pickle
 from torch.utils.data import random_split, Subset
-from pytorch_datasets.bloom_filter_dataset import BloomFilterDataset
-from pytorch_datasets.tab_min_hash_dataset import TabMinHashDataset
-from pytorch_datasets.two_step_hash_dataset import TwoStepHashDataset
+from nepal.pytorch_datasets.bloom_filter_dataset import BloomFilterDataset
+from nepal.pytorch_datasets.binary_encoding_dataset import BinaryEncodingDataset
+from nepal.pytorch_datasets.tab_min_hash_dataset import TabMinHashDataset
+from nepal.pytorch_datasets.two_step_hash_dataset import TwoStepHashDataset
 import seaborn as sns
-from utils.string_utils import *
+from nepal.utils.string_utils import *
 import random
 
 
@@ -29,6 +30,24 @@ keys_to_remove = [
     "trial_id", "date", "time_this_iter_s", "pid", "time_total_s", "hostname",
     "node_ip", "time_since_restore", "iterations_since_restore", "timestamp"
 ]
+
+
+def _normalized_uid_column_name(column_name):
+    return "uid" if str(column_name).strip().lower() in {"uid", "id"} else column_name
+
+
+def _normalize_uid_header(header):
+    return [_normalized_uid_column_name(column_name) for column_name in header]
+
+
+def _normalize_uid_dataframe(df: pd.DataFrame) -> pd.DataFrame:
+    renamed = {
+        column_name: _normalized_uid_column_name(column_name)
+        for column_name in df.columns
+    }
+    if renamed == {column_name: column_name for column_name in df.columns}:
+        return df
+    return df.rename(columns=renamed)
 
 def get_cache_path(data_directory, identifier, alice_enc_hash, name="dataset"):
     os.makedirs(f"{data_directory}/cache", exist_ok=True)
@@ -43,6 +62,7 @@ def read_tsv(path: str, skip_header: bool = True, as_dict: bool = False, delim: 
             header = next(reader)
         else:
             header = next(reader)
+        header = _normalize_uid_header(header)
         for row in reader:
             if as_dict:
                 assert len(row) == 3, "Dict mode only supports rows with two values + uid"
@@ -124,12 +144,14 @@ def precision_recall_f1(y_true, y_pred):
 def run_epoch(model, dataloader, criterion, optimizer, device, is_training, verbose, scheduler=None, scheduler_step=None, clip_grad_norm=0.0):
     model.train(mode=is_training)
     running_loss = 0.0
+    use_non_blocking = getattr(device, "type", None) == "cuda"
 
     data_iter = tqdm(dataloader, desc="Training" if is_training else "Validation") if verbose else dataloader
 
     with torch.set_grad_enabled(is_training):
         for data, labels, _ in data_iter:
-            data, labels = data.to(device), labels.to(device)
+            data = data.to(device, non_blocking=use_non_blocking)
+            labels = labels.to(device, non_blocking=use_non_blocking)
 
             if is_training:
                 optimizer.zero_grad()
@@ -196,8 +218,8 @@ def print_and_save_result(label, result, save_to):
     print(f"\n {label}")
     print("-" * 40)
 
-    config = resolve_config(result.config)
     metrics = result.metrics
+    config = metrics["resolved_model_config"]
 
     print(f"Config: {config}")
     print(f"Average Dice: {metrics.get('average_dice'):.4f}")
@@ -394,7 +416,8 @@ def save_nepal_runtime_log(
 
 def load_dataframe(path):
     data = hkl.load(path)
-    return pd.DataFrame(data[1:], columns=data[0])
+    df = pd.DataFrame(data[1:], columns=_normalize_uid_header(data[0]))
+    return _normalize_uid_dataframe(df)
 
 
 def read_header(tsv_path):
@@ -426,11 +449,14 @@ def create_synthetic_data_splits(GLOBAL_CONFIG, ENC_CONFIG, data_dir, alice_enc_
 
     # Load the encoded dataset
     data_path = GLOBAL_CONFIG["Data"]          # e.g. "./data/datasets/noisy/fakename_1k.tsv"
+    configured_encoded_path = GLOBAL_CONFIG.get("EncodedDataPath")
     base_path, _ = os.path.splitext(data_path) # "./data/datasets/noisy/fakename_1k"
 
     algo = ENC_CONFIG["AliceAlgo"]
 
-    if algo == "BloomFilter":
+    if configured_encoded_path:
+        encoded_file = configured_encoded_path
+    elif algo == "BloomFilter":
         encoded_file = f"{base_path}_bf_encoded.tsv"
         if ENC_CONFIG["AliceDiffuse"]:
             encoded_file = f"{base_path}_bfd_encoded.tsv"
@@ -438,6 +464,10 @@ def create_synthetic_data_splits(GLOBAL_CONFIG, ENC_CONFIG, data_dir, alice_enc_
         encoded_file = f"{base_path}_tmh_encoded.tsv"
     elif algo == "TwoStepHash":
         encoded_file = f"{base_path}_tsh_encoded.tsv"
+    elif algo == "PluribuS":
+        encoded_file = f"{base_path}_pluribus_encoded.tsv"
+    elif algo == "Saul":
+        encoded_file = f"{base_path}_saul_encoded.tsv"
     else:
         raise ValueError(f"Unsupported encoding algorithm: {algo}")
 
@@ -447,6 +477,7 @@ def create_synthetic_data_splits(GLOBAL_CONFIG, ENC_CONFIG, data_dir, alice_enc_
     print("Loading Dataset: " + encoded_file)
     # Load the encoded data
     data, uids, header = read_tsv(encoded_file, skip_header=True, as_dict=False)
+    header = _normalize_uid_header(header)
 
     # Reconstruct full data rows by re-attaching the uid as the last column.
     # This works for any dataset shape (with or without a birthday column).
@@ -510,6 +541,10 @@ def load_experiment_datasets(
         DatasetClass = TabMinHashDataset
     elif algo == "TwoStepHash":
         DatasetClass = TwoStepHashDataset
+    elif algo == "PluribuS":
+        DatasetClass = BinaryEncodingDataset
+    elif algo == "Saul":
+        DatasetClass = BinaryEncodingDataset
 
     if ENC_CONFIG["AliceAlgo"] == "TwoStepHash":
         # Calculate unique integers from the complete dataset to ensure consistent tensor dimensions
@@ -561,7 +596,7 @@ def load_not_reidentified_data(data_directory, alice_enc_hash, identifier):
     cache_path = get_cache_path(data_directory, identifier, alice_enc_hash, name="not_reidentified")
     if os.path.exists(cache_path):
         with open(cache_path, 'rb') as f:
-            df_filtered = pickle.load(f)
+            df_filtered = _normalize_uid_dataframe(pickle.load(f))
         return df_filtered
     df_not_reidentified = load_dataframe(f"{data_directory}/available_to_eve/not_reidentified_individuals_{identifier}.h5")
     df_all = load_dataframe(f"{data_directory}/dev/alice_data_complete_with_encoding_{alice_enc_hash}.h5")
@@ -597,7 +632,7 @@ def create_identifier(df: pd.DataFrame, components):
     Returns:
         pd.DataFrame: DataFrame with 'uid' and 'identifier' columns.
     """
-    df = df.copy()
+    df = _normalize_uid_dataframe(df.copy())
     df["identifier"] = create_identifier_column_dynamic(df, components)
     return df[["uid", "identifier"]]
 
@@ -688,4 +723,3 @@ def plot_metric_distributions(results_df, trained_model_directory, save=False):
         out_path = os.path.join(trained_model_directory, "metric_distributions.png")
         plt.savefig(out_path)
     plt.close()
-
