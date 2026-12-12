@@ -17,7 +17,7 @@ The attack consists of two major stages:
 For a detailed description of the attacker model, theoretical background, and evaluation results, see the paper <placeholder>.
 
 
-## Branch `pluribus`
+## Branch `additional-encodings`
 
 This branch adds the PluribuS and SAUL encodings (`"PluribuS"`, `"Saul"`) as used in the PluribuS paper.
 Here, NEPAL is imported as the package `nepal`, next to the package `graphMatching` (with the PluribuS and SAUL encoders), instead of including graphMatching as a submodule.
